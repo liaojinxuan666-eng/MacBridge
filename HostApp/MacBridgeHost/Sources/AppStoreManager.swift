@@ -31,7 +31,7 @@ final class AppStoreManager: ObservableObject {
     private let appsIndexURL: URL
 
     private init() {
-        let vfs = MBVirtualFS.sharedFS()
+        let vfs = MBVirtualFS.shared()
         try? vfs.bootstrapFilesystem()
         self.appsIndexURL = URL(fileURLWithPath: vfs.applicationsDirectoryPath)
             .appendingPathComponent(".macbridge_apps.json")
@@ -60,7 +60,7 @@ final class AppStoreManager: ObservableObject {
         defer { if accessed { sourceURL.stopAccessingSecurityScopedResource() } }
 
         let fm = FileManager.default
-        let appsDir = URL(fileURLWithPath: MBVirtualFS.sharedFS().applicationsDirectoryPath)
+        let appsDir = URL(fileURLWithPath: MBVirtualFS.shared().applicationsDirectoryPath)
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: sourceURL.path, isDirectory: &isDir) else {
             lastStatusBanner = "Import failed: file not accessible."
@@ -174,10 +174,10 @@ final class AppStoreManager: ObservableObject {
         req.entryOffset = app.entryOffset
         req.isGUIApp = app.isGUIApp
         req.arguments = []
-        req.environment = MBVirtualFS.sharedFS().defaultGuestEnvironment()
+        req.environment = MBVirtualFS.shared().defaultGuestEnvironment()
 
         lastStatusBanner = "Launching \(app.name)..."
-        MBGuestLoader.sharedLoader().launchGuest(req, outputHandler: { chunk, isErr in
+        MBGuestLoader.shared().launchGuest(req, outputHandler: { chunk, isErr in
             onConsoleOutput?(chunk, isErr)
         }, completion: { [weak self] result in
             Task { @MainActor in
@@ -193,16 +193,16 @@ final class AppStoreManager: ObservableObject {
     /// Launches a live interactive macOS AppKit Demo window directly via `MacBridgeAppKit`
     /// so users can immediately experience NSWindow / NSStackView / NSTextField / NSButton / NSMenu / NSAlert!
     func launchBuiltInAppKitDemo() {
-        let app = NSApplication.sharedApplication
+        let app = NSApplication.shared
 
         let menuBar = NSMenu(title: "MainMenu")
         let appMenuItem = NSMenuItem(title: "MacNotes", action: nil, keyEquivalent: "")
         let appMenu = NSMenu(title: "MacNotes")
         appMenu.addItem(withTitle: "About MacBridge AppKit", action: #selector(BuiltInDemoController.showAbout(_:)), keyEquivalent: "")
-        appMenu.addItem(NSMenuItem.separatorItem())
+        appMenu.add(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit MacNotes", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
-        menuBar.addItem(appMenuItem)
+        menuBar.add(appMenuItem)
         app.mainMenu = menuBar
 
         let controller = BuiltInDemoController.shared
@@ -259,11 +259,11 @@ final class BuiltInDemoController: NSObject, NSToolbarDelegate, NSTableViewDataS
 
         let status = NSTextField(labelWithString: "Status: NSToolbar + NSTabView + NSTableView Active")
         status.font = NSFont.systemFont(ofSize: 12)
-        status.textColor = NSColor.secondaryLabelColor()
+        status.textColor = NSColor.secondaryLabel()
         self.statusLabel = status
         stack.addArrangedSubview(status)
         editorTab.view = stack
-        tabView.addTabViewItem(editorTab)
+        tabView.add(editorTab)
 
         /* Tab 2: Multi-column NSTableView */
         let tableTab = NSTabViewItem(identifier: "modules")
@@ -276,7 +276,7 @@ final class BuiltInDemoController: NSObject, NSToolbarDelegate, NSTableViewDataS
         table.dataSource = self
         table.delegate = self
         tableTab.view = table
-        tabView.addTabViewItem(tableTab)
+        tabView.add(tableTab)
 
         win.contentView.addSubview(tabView)
         win.center()
@@ -287,20 +287,26 @@ final class BuiltInDemoController: NSObject, NSToolbarDelegate, NSTableViewDataS
     /* ---- NSToolbarDelegate ---- */
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItemIdentifier] {
-        return ["save", "about", NSToolbarFlexibleSpaceItemIdentifier, "close"]
+        return [
+            "save" as NSString,
+            "about" as NSString,
+            NSToolbarFlexibleSpaceItemIdentifier as NSString,
+            "close" as NSString
+        ]
     }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItemIdentifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        if itemIdentifier == "save" {
+        let idStr = itemIdentifier as String
+        let item = NSToolbarItem(itemIdentifier: idStr)
+        if idStr == "save" {
             item.label = "Save"
             item.target = self
             item.action = #selector(saveNote(_:))
-        } else if itemIdentifier == "about" {
+        } else if idStr == "about" {
             item.label = "About"
             item.target = self
             item.action = #selector(showAbout(_:))
-        } else if itemIdentifier == "close" {
+        } else if idStr == "close" {
             item.label = "Close"
             item.target = demoWindow
             item.action = #selector(NSWindow.performClose(_:))

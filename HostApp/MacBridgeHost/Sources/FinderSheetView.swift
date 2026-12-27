@@ -1,14 +1,14 @@
 import SwiftUI
 
 struct FinderSheetView: View {
-    @State private var currentPath: String = MBVirtualFS.sharedFS().macRootPath
+    @State private var currentPath: String = MBVirtualFS.shared().macRootPath
     @State private var entries: [String] = []
 
     var body: some View {
         NavigationStack {
             List {
-                Section(header: Text(MBVirtualFS.sharedFS().displayPath(forSandboxPath: currentPath))) {
-                    if currentPath != MBVirtualFS.sharedFS().macRootPath {
+                Section(header: Text(MBVirtualFS.shared().displayPath(forSandboxPath: currentPath))) {
+                    if currentPath != MBVirtualFS.shared().macRootPath {
                         Button {
                             currentPath = URL(fileURLWithPath: currentPath).deletingLastPathComponent().path
                             reload()

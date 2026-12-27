@@ -4,7 +4,7 @@ struct TerminalSessionView: View {
     @ObservedObject var store = AppStoreManager.shared
     @State private var outputLog: String = "MacBridge Terminal (Darwin ARM64 Compatibility Shell)\nType 'help', 'sw_vers', 'ls ~', or 'run <appname>'.\n\n"
     @State private var commandInput: String = ""
-    @State private var cwd: String = MBVirtualFS.sharedFS().homeDirectoryPath
+    @State private var cwd: String = MBVirtualFS.shared().homeDirectoryPath
 
     var body: some View {
         NavigationStack {
@@ -25,7 +25,7 @@ struct TerminalSessionView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Text("\(MBVirtualFS.sharedFS().displayPath(forSandboxPath: cwd)) %")
+                    Text("\(MBVirtualFS.shared().displayPath(forSandboxPath: cwd)) %")
                         .font(.system(size: 13, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.cyan)
                     TextField("Enter macOS command...", text: $commandInput)
@@ -51,7 +51,7 @@ struct TerminalSessionView: View {
         guard !trimmed.isEmpty else { return }
         commandInput = ""
 
-        let disp = MBVirtualFS.sharedFS().displayPath(forSandboxPath: cwd)
+        let disp = MBVirtualFS.shared().displayPath(forSandboxPath: cwd)
         outputLog += "\(disp) % \(trimmed)\n"
 
         let parts = trimmed.split(separator: " ").map(String.init)
@@ -65,7 +65,7 @@ struct TerminalSessionView: View {
         if cmd == "cd" {
             let target = args.first ?? "~"
             let resolved = (target.hasPrefix("/") || target.hasPrefix("~"))
-                ? MBVirtualFS.sharedFS().resolveMacPath(toSandbox: target)
+                ? MBVirtualFS.shared().resolveMacPath(toSandbox: target)
                 : URL(fileURLWithPath: cwd).appendingPathComponent(target).path
             var isDir: ObjCBool = false
             if FileManager.default.fileExists(atPath: resolved, isDirectory: &isDir), isDir.boolValue {
@@ -86,7 +86,7 @@ struct TerminalSessionView: View {
             return
         }
 
-        _ = MBProcessBridge.sharedBridge().runBuiltinCommand(cmd, arguments: args, workingDirectory: cwd) { chunk, _ in
+        _ = MBProcessBridge.shared().runBuiltinCommand(cmd, arguments: args, workingDirectory: cwd) { chunk, _ in
             outputLog += chunk
         }
     }

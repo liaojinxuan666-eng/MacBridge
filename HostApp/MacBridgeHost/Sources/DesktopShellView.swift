@@ -6,14 +6,14 @@ private struct DesktopCanvasRepresentable: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
         let vc = UIViewController()
         vc.view.backgroundColor = .clear
-        MBWindowManager.sharedManager().desktopCanvasView = vc.view
-        MBWindowManager.sharedManager().presentingViewController = vc
+        MBWindowManager.shared().desktopCanvasView = vc.view
+        MBWindowManager.shared().presentingViewController = vc
         return vc
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
-        MBWindowManager.sharedManager().desktopCanvasView = uiViewController.view
-        MBWindowManager.sharedManager().presentingViewController = uiViewController
+        MBWindowManager.shared().desktopCanvasView = uiViewController.view
+        MBWindowManager.shared().presentingViewController = uiViewController
     }
 }
 
@@ -25,10 +25,10 @@ private final class MenuBarObserver: NSObject, ObservableObject, MBWindowManager
 
     override init() {
         super.init()
-        MBWindowManager.sharedManager().observer = self
+        MBWindowManager.shared().observer = self
     }
 
-    func windowManagerDidUpdateWindows(_ windows: [NSWindow], activeWindow: NSWindow?) {
+    func windowManagerDidUpdate(_ windows: [NSWindow], activeWindow: NSWindow?) {
         self.windowCount = windows.count
         self.activeWindowTitle = activeWindow?.title ?? "Desktop"
     }
@@ -109,7 +109,7 @@ struct DesktopShellView: View {
                 Button("Import macOS Binary / .mbapp...") { showFileImporter = true }
                 Divider()
                 Button("Close All Windows", role: .destructive) {
-                    MBWindowManager.sharedManager().closeAllWindows()
+                    MBWindowManager.shared().closeAllWindows()
                 }
             } label: {
                 HStack(spacing: 4) {
@@ -134,7 +134,7 @@ struct DesktopShellView: View {
                                 if !entry.isSeparatorItem {
                                     Button(entry.title) {
                                         if let act = entry.action {
-                                            _ = NSApplication.sharedApplication.sendAction(act, to: entry.target, from: entry)
+                                            _ = NSApplication.shared.sendAction(act, to: entry.target, from: entry)
                                         }
                                     }
                                 }

@@ -262,6 +262,19 @@ mb_status_t mb_retarget_buffer(
             continue;
         }
 
+        /* When converting MH_EXECUTE -> MH_DYLIB, LC_LOAD_DYLINKER (/usr/lib/dyld) is
+           only used by kernel execve() and unused in dylibs (reclaims 32 bytes!) */
+        if (converting_exec && lc.cmd == MB_LC_LOAD_DYLINKER) {
+            cur += lc.cmdsize;
+            continue;
+        }
+
+        /* LC_SOURCE_VERSION is non-functional build metadata (reclaims 16 bytes for tight ld64 headers) */
+        if (converting_exec && lc.cmd == MB_LC_SOURCE_VERSION) {
+            cur += lc.cmdsize;
+            continue;
+        }
+
         /* Patch __PAGEZERO and __LINKEDIT */
         if (lc.cmd == MB_LC_SEGMENT_64 && lc.cmdsize >= sizeof(mb_segment_command_64_t)) {
             uint8_t *seg_copy = (uint8_t *)malloc(lc.cmdsize);
@@ -315,28 +328,21 @@ mb_status_t mb_retarget_buffer(
             continue;
         }
 
-        /* Retarget LC_BUILD_VERSION: PLATFORM_MACOS -> target iOS platform */
+        /* Retarget LC_BUILD_VERSION: PLATFORM_MACOS -> target iOS platform (strip optional build tool records to save 8B/tool) */
         if (lc.cmd == MB_LC_BUILD_VERSION && lc.cmdsize >= sizeof(mb_build_version_command_t)) {
-            uint8_t *bv_copy = (uint8_t *)malloc(lc.cmdsize);
-            if (!bv_copy) {
-                free(new_cmds.data);
-                free(work);
-                return MB_ERR_OOM;
-            }
-            memcpy(bv_copy, cmd_ptr, lc.cmdsize);
             mb_build_version_command_t bv;
-            memcpy(&bv, bv_copy, sizeof(bv));
+            memcpy(&bv, cmd_ptr, sizeof(bv));
+            bv.cmd = MB_LC_BUILD_VERSION;
+            bv.cmdsize = sizeof(mb_build_version_command_t);
             bv.platform = opts.target_platform;
             bv.minos = opts.target_minos;
             bv.sdk = opts.target_sdk;
-            memcpy(bv_copy, &bv, sizeof(bv));
-            if (!bb_append(&new_cmds, bv_copy, lc.cmdsize)) {
-                free(bv_copy);
+            bv.ntools = 0;
+            if (!bb_append(&new_cmds, &bv, sizeof(bv))) {
                 free(new_cmds.data);
                 free(work);
                 return MB_ERR_OOM;
             }
-            free(bv_copy);
             res.patched_platform = true;
             new_ncmds++;
             cur += lc.cmdsize;
@@ -450,7 +456,10 @@ mb_status_t mb_retarget_buffer(
         new_ncmds++;
     }
 
-    /* Step 5: Ensure LC_ID_DYLIB exists for MH_DYLIB (required by iOS dyld4!) */
+    /* Reserve 16 bytes for future LC_CODE_SIGNATURE when stripping codesig */
+    const size_t codesig_reserve = opts.strip_code_signature ? sizeof(mb_linkedit_data_command_t) : 0u;
+
+    /* Step 5: Ensure LC_ID_DYLIB exists for MH_DYLIB (mandatory for iOS dyld4!) */
     if (hdr.filetype == MB_MH_DYLIB && !had_id_dylib) {
         char id_path[256];
         if (opts.override_id_dylib && opts.override_id_dylib[0] != '\0') {
@@ -458,6 +467,12 @@ mb_status_t mb_retarget_buffer(
         } else {
             const char *base = (binary_name && binary_name[0]) ? binary_name : "guest";
             snprintf(id_path, sizeof(id_path), "@rpath/%s.dylib", base);
+        }
+        size_t full_cmd_sz = mb_align8((uint32_t)(sizeof(mb_dylib_command_t) + strlen(id_path) + 1u));
+        size_t cur_used = sizeof(mb_mach_header_64_t) + new_cmds.len;
+        /* If tight Apple ld64 header cannot fit full name + 16B codesig reserve, fall back to compact "@rpath/m" (32B) */
+        if (cur_used + full_cmd_sz + codesig_reserve > header_limit) {
+            snprintf(id_path, sizeof(id_path), "@rpath/m");
         }
         if (!bb_append_dylib_cmd(&new_cmds, MB_LC_ID_DYLIB, id_path,
                                  0, MB_MAKE_VERSION(1, 0, 0), MB_MAKE_VERSION(1, 0, 0))) {
@@ -469,19 +484,29 @@ mb_status_t mb_retarget_buffer(
         new_ncmds++;
     }
 
-    /* Step 6: Inject MacBridgeRuntime dylib if requested and not already present */
-    if (opts.inject_runtime_dylib && !has_loaded_dylib(new_cmds.data, new_cmds.len, opts.runtime_dylib_path)) {
-        if (!bb_append_dylib_cmd(&new_cmds, MB_LC_LOAD_DYLIB, opts.runtime_dylib_path,
-                                 2, MB_MAKE_VERSION(1, 0, 0), MB_MAKE_VERSION(1, 0, 0))) {
-            free(new_cmds.data);
-            free(work);
-            return MB_ERR_OOM;
-        }
-        res.injected_runtime = true;
-        new_ncmds++;
+    /* Validate mandatory commands fit cleanly before first __TEXT section */
+    if (sizeof(mb_mach_header_64_t) + new_cmds.len > header_limit) {
+        free(new_cmds.data);
+        free(work);
+        return MB_ERR_NO_HEADER_SPACE;
     }
 
-    /* Step 7: Inject standard iOS container @rpaths so shims and bundled Frameworks resolve */
+    /* Step 6: Optionally inject MacBridgeRuntime dylib if header budget allows (host app already links it!) */
+    if (opts.inject_runtime_dylib && !has_loaded_dylib(new_cmds.data, new_cmds.len, opts.runtime_dylib_path)) {
+        size_t need = mb_align8((uint32_t)(sizeof(mb_dylib_command_t) + strlen(opts.runtime_dylib_path) + 1u));
+        if (sizeof(mb_mach_header_64_t) + new_cmds.len + need + codesig_reserve <= header_limit) {
+            if (!bb_append_dylib_cmd(&new_cmds, MB_LC_LOAD_DYLIB, opts.runtime_dylib_path,
+                                     2, MB_MAKE_VERSION(1, 0, 0), MB_MAKE_VERSION(1, 0, 0))) {
+                free(new_cmds.data);
+                free(work);
+                return MB_ERR_OOM;
+            }
+            res.injected_runtime = true;
+            new_ncmds++;
+        }
+    }
+
+    /* Step 7: Optionally inject @rpaths as header budget permits (MacBridgeHost already provides @executable_path/Frameworks) */
     if (opts.inject_default_rpaths) {
         const char *rpaths[] = {
             "@executable_path/Frameworks",
@@ -490,13 +515,16 @@ mb_status_t mb_retarget_buffer(
         };
         for (size_t r = 0; r < sizeof(rpaths) / sizeof(rpaths[0]); ++r) {
             if (!has_rpath(work, &hdr, rpaths[r])) {
-                if (!bb_append_rpath_cmd(&new_cmds, rpaths[r])) {
-                    free(new_cmds.data);
-                    free(work);
-                    return MB_ERR_OOM;
+                size_t need = mb_align8((uint32_t)(sizeof(mb_rpath_command_t) + strlen(rpaths[r]) + 1u));
+                if (sizeof(mb_mach_header_64_t) + new_cmds.len + need + codesig_reserve <= header_limit) {
+                    if (!bb_append_rpath_cmd(&new_cmds, rpaths[r])) {
+                        free(new_cmds.data);
+                        free(work);
+                        return MB_ERR_OOM;
+                    }
+                    res.added_rpath_count++;
+                    new_ncmds++;
                 }
-                res.added_rpath_count++;
-                new_ncmds++;
             }
         }
     }

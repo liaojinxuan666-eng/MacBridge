@@ -31,7 +31,7 @@ final class AppStoreManager: ObservableObject {
     private let appsIndexURL: URL
 
     private init() {
-        let vfs = MBVirtualFS.shared()
+        let vfs = MBVirtualFS.sharedFS()
         try? vfs.bootstrapFilesystem()
         self.appsIndexURL = URL(fileURLWithPath: vfs.applicationsDirectoryPath)
             .appendingPathComponent(".macbridge_apps.json")
@@ -60,7 +60,7 @@ final class AppStoreManager: ObservableObject {
         defer { if accessed { sourceURL.stopAccessingSecurityScopedResource() } }
 
         let fm = FileManager.default
-        let appsDir = URL(fileURLWithPath: MBVirtualFS.shared().applicationsDirectoryPath)
+        let appsDir = URL(fileURLWithPath: MBVirtualFS.sharedFS().applicationsDirectoryPath)
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: sourceURL.path, isDirectory: &isDir) else {
             lastStatusBanner = "Import failed: file not accessible."
@@ -174,10 +174,10 @@ final class AppStoreManager: ObservableObject {
         req.entryOffset = app.entryOffset
         req.isGUIApp = app.isGUIApp
         req.arguments = []
-        req.environment = MBVirtualFS.shared().defaultGuestEnvironment()
+        req.environment = MBVirtualFS.sharedFS().defaultGuestEnvironment()
 
         lastStatusBanner = "Launching \(app.name)..."
-        MBGuestLoader.shared().launchGuest(req, outputHandler: { chunk, isErr in
+        MBGuestLoader.sharedLoader().launchGuest(req, outputHandler: { chunk, isErr in
             onConsoleOutput?(chunk, isErr)
         }, completion: { [weak self] result in
             Task { @MainActor in
@@ -199,7 +199,7 @@ final class AppStoreManager: ObservableObject {
         let appMenuItem = NSMenuItem(title: "MacNotes", action: nil, keyEquivalent: "")
         let appMenu = NSMenu(title: "MacNotes")
         appMenu.addItem(withTitle: "About MacBridge AppKit", action: #selector(BuiltInDemoController.showAbout(_:)), keyEquivalent: "")
-        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(NSMenuItem.separatorItem())
         appMenu.addItem(withTitle: "Quit MacNotes", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appMenuItem.submenu = appMenu
         menuBar.addItem(appMenuItem)
@@ -259,7 +259,7 @@ final class BuiltInDemoController: NSObject, NSToolbarDelegate, NSTableViewDataS
 
         let status = NSTextField(labelWithString: "Status: NSToolbar + NSTabView + NSTableView Active")
         status.font = NSFont.systemFont(ofSize: 12)
-        status.textColor = NSColor.secondaryLabel()
+        status.textColor = NSColor.secondaryLabelColor()
         self.statusLabel = status
         stack.addArrangedSubview(status)
         editorTab.view = stack

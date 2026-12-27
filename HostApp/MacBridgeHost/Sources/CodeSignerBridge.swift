@@ -21,7 +21,7 @@ final class CodeSignerBridge: ObservableObject {
     }
 
     func refreshStatus() {
-        if MBGuestLoader.shared().isJITEnabled() {
+        if MBGuestLoader.sharedLoader().isJITEnabled() {
             mode = .jitBypass
         } else if importedIdentity != nil {
             mode = .jitLessCert

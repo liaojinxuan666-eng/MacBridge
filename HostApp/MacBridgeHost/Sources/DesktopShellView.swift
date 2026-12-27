@@ -6,14 +6,14 @@ private struct DesktopCanvasRepresentable: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
         let vc = UIViewController()
         vc.view.backgroundColor = .clear
-        MBWindowManager.shared().desktopCanvasView = vc.view
-        MBWindowManager.shared().presentingViewController = vc
+        MBWindowManager.sharedManager().desktopCanvasView = vc.view
+        MBWindowManager.sharedManager().presentingViewController = vc
         return vc
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {
-        MBWindowManager.shared().desktopCanvasView = uiViewController.view
-        MBWindowManager.shared().presentingViewController = uiViewController
+        MBWindowManager.sharedManager().desktopCanvasView = uiViewController.view
+        MBWindowManager.sharedManager().presentingViewController = uiViewController
     }
 }
 
@@ -25,7 +25,7 @@ private final class MenuBarObserver: NSObject, ObservableObject, MBWindowManager
 
     override init() {
         super.init()
-        MBWindowManager.shared().observer = self
+        MBWindowManager.sharedManager().observer = self
     }
 
     func windowManagerDidUpdateWindows(_ windows: [NSWindow], activeWindow: NSWindow?) {
@@ -109,7 +109,7 @@ struct DesktopShellView: View {
                 Button("Import macOS Binary / .mbapp...") { showFileImporter = true }
                 Divider()
                 Button("Close All Windows", role: .destructive) {
-                    MBWindowManager.shared().closeAllWindows()
+                    MBWindowManager.sharedManager().closeAllWindows()
                 }
             } label: {
                 HStack(spacing: 4) {

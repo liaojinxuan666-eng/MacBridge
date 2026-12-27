@@ -1,0 +1,67 @@
+name: MacBridge CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  linux-core-tests:
+    name: Linux C11 Engine & CLI Verification (ASan + UBSan)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build with GCC + Sanitizers
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DMACBRIDGE_ENABLE_SANITIZERS=ON
+          cmake --build build
+      - name: Run Unit Tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Run End-to-End CLI Tests
+        run: bash Tests/run_cli_e2e.sh build/macbridge
+
+  macos-ios-build:
+    name: macOS Sample Build, Real Retargeting & Unsigned iOS .ipa
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build macbridge CLI on macOS
+        run: |
+          cmake -S . -B build-mac
+          cmake --build build-mac
+      - name: Build Native macOS ARM64 Examples (MacCalc.app & maccli-demo)
+        run: |
+          make -C Examples/MacCalcApp
+          make -C Examples/MacCLIDemo
+      - name: Retarget & Verify Real macOS Binaries with MacBridge + Apple otool/vtool
+        run: |
+          ./build-mac/macbridge inspect Examples/MacCalcApp/build/MacCalc.app
+          ./build-mac/macbridge pack Examples/MacCalcApp/build/MacCalc.app /tmp/MacCalc.mbapp
+          ./build-mac/macbridge verify /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
+          otool -L /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
+          vtool -show /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
+          ./build-mac/macbridge pack Examples/MacCLIDemo/build/maccli-demo /tmp/MacCLIDemo.mbapp
+          ./build-mac/macbridge verify /tmp/MacCLIDemo.mbapp/bin/maccli-demo
+      - name: Generate Xcode Project & Build Unsigned iOS Host App (.ipa)
+        run: |
+          xcodegen generate
+          xcodebuild \
+            -project MacBridge.xcodeproj \
+            -scheme MacBridgeHost \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            SYMROOT="$PWD/build-ios" \
+            build
+          mkdir -p dist/Payload
+          cp -R build-ios/Release-iphoneos/MacBridgeHost.app dist/Payload/
+          (cd dist && zip -qr MacBridgeHost-unsigned.ipa Payload)
+      - name: Upload Unsigned .ipa Artifact (Ready for AltStore / SideStore / LiveContainer)
+        uses: actions/upload-artifact@v4
+        with:
+          name: MacBridgeHost-unsigned-ipa
+          path: dist/MacBridgeHost-unsigned.ipa

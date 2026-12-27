@@ -1,0 +1,95 @@
+name: MacBridge
+options:
+  bundleIdPrefix: com.macbridge
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_BITCODE: NO
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+
+targets:
+  MacBridgeRuntime:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Frameworks/MacBridgeRuntime/include
+        buildPhase: headers
+        headerVisibility: public
+      - path: Frameworks/MacBridgeRuntime/src
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macbridge.runtime
+        DEFINES_MODULE: YES
+        INSTALL_PATH: "@rpath"
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Frameworks/MacBridgeRuntime/include"]
+
+  MacBridgeSystem:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Frameworks/MacBridgeSystem/include
+        buildPhase: headers
+        headerVisibility: public
+      - path: Frameworks/MacBridgeSystem/src
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macbridge.system
+        DEFINES_MODULE: YES
+        INSTALL_PATH: "@rpath"
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Frameworks/MacBridgeSystem/include"]
+
+  MacBridgeAppKit:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Frameworks/MacBridgeAppKit/include
+        buildPhase: headers
+        headerVisibility: public
+      - path: Frameworks/MacBridgeAppKit/src
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macbridge.appkit
+        DEFINES_MODULE: YES
+        INSTALL_PATH: "@rpath"
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/Frameworks/MacBridgeAppKit/include"]
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: UniformTypeIdentifiers.framework
+
+  MacBridgeHost:
+    type: application
+    platform: iOS
+    sources:
+      - path: HostApp/MacBridgeHost/Sources
+      - path: Core/MachORetarget/src
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.macbridge.host
+        INFOPLIST_FILE: HostApp/MacBridgeHost/Info.plist
+        CODE_SIGN_ENTITLEMENTS: HostApp/MacBridgeHost/MacBridgeHost.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: HostApp/MacBridgeHost/Bridging-Header.h
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/Core/MachORetarget/include"
+          - "$(SRCROOT)/Frameworks/MacBridgeRuntime/include"
+          - "$(SRCROOT)/Frameworks/MacBridgeAppKit/include"
+          - "$(SRCROOT)/Frameworks/MacBridgeSystem/include"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+    dependencies:
+      - target: MacBridgeRuntime
+        embed: true
+      - target: MacBridgeAppKit
+        embed: true
+      - target: MacBridgeSystem
+        embed: true

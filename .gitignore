@@ -1,0 +1,10 @@
+build/
+build-mac/
+build-ios/
+dist/
+*.xcodeproj/
+*.xcworkspace/
+*.ipa
+*.mbapp
+.DS_Store
+Examples/*/build/

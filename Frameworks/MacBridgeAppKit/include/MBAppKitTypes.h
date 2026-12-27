@@ -33,13 +33,13 @@ typedef NS_ENUM(NSUInteger, NSBackingStoreType) {
 };
 
 typedef NS_OPTIONS(NSUInteger, NSAutoresizingMaskOptions) {
-    NSViewNotSizable    = 0,
-    NSViewMinXMargin    = 1 << 0,
-    NSViewWidthSizable  = 1 << 1,
-    NSViewMaxXMargin    = 1 << 2,
-    NSViewMinYMargin    = 1 << 3,
-    NSViewHeightSizable = 1 << 4,
-    NSViewMaxYMargin    = 1 << 5
+    NSViewNotSizable    NS_SWIFT_NAME(notSizable)    = 0,
+    NSViewMinXMargin    NS_SWIFT_NAME(minXMargin)    = 1 << 0,
+    NSViewWidthSizable  NS_SWIFT_NAME(widthSizable)  = 1 << 1,
+    NSViewMaxXMargin    NS_SWIFT_NAME(maxXMargin)    = 1 << 2,
+    NSViewMinYMargin    NS_SWIFT_NAME(minYMargin)    = 1 << 3,
+    NSViewHeightSizable NS_SWIFT_NAME(heightSizable) = 1 << 4,
+    NSViewMaxYMargin    NS_SWIFT_NAME(maxYMargin)    = 1 << 5
 };
 
 typedef NS_ENUM(NSInteger, NSControlStateValue) {

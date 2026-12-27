@@ -3,6 +3,7 @@
 
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
+#include <mach/mach.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -17,19 +18,15 @@ size_t CGDisplayPixelsHigh(CGDirectDisplayID display);
 CGRect CGDisplayBounds(CGDirectDisplayID display);
 
 /* ---- CoreServices / Carbon Gestalt & LaunchServices Shims ---- */
-typedef int32_t OSErr;
-typedef int32_t OSStatus;
-typedef uint32_t OSType;
-
+/* OSErr, OSStatus, OSType are already provided by iOS SDK <MacTypes.h> via <Foundation/Foundation.h> */
 OSErr Gestalt(OSType selector, int32_t *response);
 OSStatus LSOpenCFURLRef(CFURLRef inURL, CFURLRef *outLaunchedURL);
 
 /* ---- IOKit Userspace Registry Shims ---- */
-typedef uint32_t mach_port_t;
-typedef uint32_t io_object_t;
+/* mach_port_t and kern_return_t come from <mach/mach.h> */
+typedef mach_port_t io_object_t;
 typedef io_object_t io_registry_entry_t;
 typedef io_object_t io_service_t;
-typedef int32_t kern_return_t;
 
 CFMutableDictionaryRef IOServiceMatching(const char *name);
 io_service_t IOServiceGetMatchingService(mach_port_t mainPort, CFDictionaryRef matching);

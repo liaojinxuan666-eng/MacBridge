@@ -49,7 +49,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, nullable) NSColor *textColor;
 @property (nonatomic, strong, nullable) NSColor *backgroundColor;
 @property (nonatomic, weak, nullable) id<NSTextFieldDelegate> delegate;
-+ (instancetype)labelWithString:(NSString *)stringValue;
++ (instancetype)labelWithString:(NSString *)stringValue NS_SWIFT_NAME(init(labelWithString:));
 + (instancetype)wrappingLabelWithString:(NSString *)stringValue;
 + (instancetype)textFieldWithString:(NSString *)stringValue;
 @end

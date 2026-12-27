@@ -45,6 +45,8 @@ targets:
         INSTALL_PATH: "@rpath"
         LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks"]
         HEADER_SEARCH_PATHS: ["$(SRCROOT)/Frameworks/MacBridgeSystem/include"]
+    dependencies:
+      - sdk: UIKit.framework
 
   MacBridgeAppKit:
     type: framework

@@ -52,7 +52,7 @@
     btn.backgroundColor = [UIColor tertiarySystemFillColor];
     btn.titleLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
     [btn setTitleColor:[UIColor labelColor] forState:UIControlStateNormal];
-    self = [super mb_initWithUIView:btn frame:frameRect];
+    self = [super initWithMBUIView:btn frame:frameRect];
     if (self) {
         _uiButton = btn;
         _bordered = YES;
@@ -152,7 +152,7 @@
     tf.borderStyle = UITextBorderStyleRoundedRect;
     tf.font = [UIFont systemFontOfSize:14.0];
     tf.textColor = [UIColor labelColor];
-    self = [super mb_initWithUIView:tf frame:frameRect];
+    self = [super initWithMBUIView:tf frame:frameRect];
     if (self) {
         _uiTextField = tf;
         _editable = YES;
@@ -266,7 +266,7 @@
     tv.font = [UIFont monospacedSystemFontOfSize:13.0 weight:UIFontWeightRegular];
     tv.textColor = [UIColor labelColor];
     tv.backgroundColor = [UIColor systemBackgroundColor];
-    self = [super mb_initWithUIView:tv frame:frameRect];
+    self = [super initWithMBUIView:tv frame:frameRect];
     if (self) {
         _uiTextView = tv;
     }
@@ -295,7 +295,7 @@
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UISlider *sl = [[UISlider alloc] initWithFrame:frameRect];
-    self = [super mb_initWithUIView:sl frame:frameRect];
+    self = [super initWithMBUIView:sl frame:frameRect];
     if (self) {
         _uiSlider = sl;
         sl.minimumValue = 0.0f;
@@ -337,7 +337,7 @@
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UISwitch *sw = [[UISwitch alloc] initWithFrame:frameRect];
-    self = [super mb_initWithUIView:sw frame:frameRect];
+    self = [super initWithMBUIView:sw frame:frameRect];
     if (self) {
         _uiSwitch = sw;
         [sw addTarget:self action:@selector(mb_toggled) forControlEvents:UIControlEventValueChanged];
@@ -362,7 +362,7 @@
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UIView *box = [[UIView alloc] initWithFrame:frameRect];
-    self = [super mb_initWithUIView:box frame:frameRect];
+    self = [super initWithMBUIView:box frame:frameRect];
     if (self) {
         _minValue = 0.0;
         _maxValue = 100.0;
@@ -411,7 +411,7 @@
     btn.layer.cornerRadius = 7.0;
     btn.backgroundColor = [UIColor tertiarySystemFillColor];
     btn.showsMenuAsPrimaryAction = YES;
-    self = [super mb_initWithUIView:btn frame:frameRect];
+    self = [super initWithMBUIView:btn frame:frameRect];
     if (self) {
         _uiPopup = btn;
         _menu = [[NSMenu alloc] initWithTitle:@""];
@@ -471,7 +471,7 @@
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UISegmentedControl *sc = [[UISegmentedControl alloc] initWithFrame:frameRect];
-    self = [super mb_initWithUIView:sc frame:frameRect];
+    self = [super initWithMBUIView:sc frame:frameRect];
     if (self) {
         _uiSeg = sc;
         [sc addTarget:self action:@selector(mb_segChanged) forControlEvents:UIControlEventValueChanged];
@@ -508,7 +508,7 @@
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UIImageView *iv = [[UIImageView alloc] initWithFrame:frameRect];
     iv.contentMode = UIViewContentModeScaleAspectFit;
-    self = [super mb_initWithUIView:iv frame:frameRect];
+    self = [super initWithMBUIView:iv frame:frameRect];
     if (self) {
         _uiImageView = iv;
     }

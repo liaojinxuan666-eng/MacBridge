@@ -31,7 +31,7 @@
     return btn;
 }
 
-- (void)beginSheetModalForWindow:(NSWindow *)sheetWindow completionHandler:(void (^ _Nullable)(NSModalResponse returnCode))handler {
+- (void)beginSheetModalForWindow:(nullable NSWindow *)sheetWindow completionHandler:(void (^ _Nullable)(NSModalResponse returnCode))handler {
     (void)sheetWindow;
     UIViewController *presenter = [MBWindowManager sharedManager].presentingViewController;
     if (!presenter) {

@@ -32,7 +32,7 @@
 
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UIView *root = [[UIView alloc] initWithFrame:frameRect];
-    self = [super mb_initWithUIView:root frame:frameRect];
+    self = [super initWithMBUIView:root frame:frameRect];
     if (self) {
         _itemsStorage = [NSMutableArray array];
         _tabStrip = [[UISegmentedControl alloc] initWithFrame:CGRectMake(8, 6, MAX(120, frameRect.size.width - 16), 30)];

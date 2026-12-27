@@ -53,10 +53,10 @@
     v.backgroundColor = [UIColor clearColor];
     v.opaque = NO;
     v.ownerNSView = self;
-    return [self mb_initWithUIView:v frame:frameRect];
+    return [self initWithMBUIView:v frame:frameRect];
 }
 
-- (instancetype)mb_initWithUIView:(UIView *)uiView frame:(NSRect)frameRect {
+- (instancetype)initWithMBUIView:(UIView *)uiView frame:(NSRect)frameRect {
     self = [super init];
     if (self) {
         _mb_uiView = uiView;
@@ -253,7 +253,7 @@
     sv.alignment = UIStackViewAlignmentFill;
     sv.distribution = UIStackViewDistributionFill;
     sv.layoutMarginsRelativeArrangement = YES;
-    self = [super mb_initWithUIView:sv frame:frameRect];
+    self = [super initWithMBUIView:sv frame:frameRect];
     if (self) {
         _uiStack = sv;
         _arrangedStorage = [NSMutableArray array];
@@ -327,7 +327,7 @@
 - (instancetype)initWithFrame:(NSRect)frameRect {
     UIScrollView *sc = [[UIScrollView alloc] initWithFrame:frameRect];
     sc.alwaysBounceVertical = YES;
-    self = [super mb_initWithUIView:sc frame:frameRect];
+    self = [super initWithMBUIView:sc frame:frameRect];
     if (self) {
         _uiScroll = sc;
         _contentView = [[NSClipView alloc] initWithFrame:NSMakeRect(0, 0, frameRect.size.width, frameRect.size.height)];

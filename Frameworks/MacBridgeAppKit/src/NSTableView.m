@@ -48,7 +48,7 @@ NSNotificationName const NSTableViewSelectionDidChangeNotification = @"NSTableVi
     UITableView *tv = [[UITableView alloc] initWithFrame:frameRect style:UITableViewStylePlain];
     tv.backgroundColor = [UIColor systemBackgroundColor];
     tv.separatorInset = UIEdgeInsetsMake(0, 12, 0, 12);
-    self = [super mb_initWithUIView:tv frame:frameRect];
+    self = [super initWithMBUIView:tv frame:frameRect];
     if (self) {
         _uiTableView = tv;
         _columnsStorage = [NSMutableArray array];

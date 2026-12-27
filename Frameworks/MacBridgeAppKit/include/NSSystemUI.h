@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSArray<NSButton *> *buttons;
 - (NSButton *)addButtonWithTitle:(NSString *)title;
 - (NSModalResponse)runModal;
-- (void)beginSheetModalForWindow:(NSWindow *)sheetWindow completionHandler:(void (^ _Nullable)(NSModalResponse returnCode))handler;
+- (void)beginSheetModalForWindow:(nullable NSWindow *)sheetWindow completionHandler:(void (^ _Nullable)(NSModalResponse returnCode))handler;
 @end
 
 @interface NSOpenPanel : NSPanel

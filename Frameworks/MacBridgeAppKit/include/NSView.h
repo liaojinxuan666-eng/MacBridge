@@ -40,7 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSLayoutYAxisAnchor *centerYAnchor;
 
 - (instancetype)initWithFrame:(NSRect)frameRect;
-- (instancetype)mb_initWithUIView:(UIView *)uiView frame:(NSRect)frameRect NS_METHOD_FAMILY(init);
+- (instancetype)initWithMBUIView:(UIView *)uiView frame:(NSRect)frameRect;
 
 - (void)addSubview:(NSView *)view;
 - (void)removeFromSuperview;

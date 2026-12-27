@@ -1,35 +1,54 @@
-name: MacBridge CI
+name: Build MacBridge
 
 on:
+  workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "Build & run C11 Mach-O retarget/codesign tests (ASan + UBSan)"
+        type: boolean
+        default: true
+      build_examples:
+        description: "Build & retarget native macOS ARM64 examples (MacCalc.app & maccli-demo)"
+        type: boolean
+        default: true
+      build_ios_ipa:
+        description: "Build unsigned iOS MacBridgeHost.ipa (AltStore / SideStore / LiveContainer)"
+        type: boolean
+        default: true
   push:
     branches: [ main ]
-  pull_request:
-
-concurrency:
-  group: macbridge-ci-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
-  build-and-verify:
-    name: Build, Test, Retarget, Sign & Package iOS .ipa (Single macOS Runner)
-    runs-on: macos-latest
+  build:
+    name: Build on macOS (Apple Silicon)
+    runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Build C11 Core & CLI (ASan + UBSan) and Run All Tests
+      - name: Show toolchain info
+        run: |
+          uname -a
+          clang --version
+          xcodebuild -version
+
+      - name: Build C11 Core & CLI and Run Tests
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_tests }}
         run: |
           cmake -S . -B build -DCMAKE_C_COMPILER=clang -DMACBRIDGE_ENABLE_SANITIZERS=ON
-          cmake --build build -j
+          cmake --build build -j$(sysctl -n hw.ncpu)
           ctest --test-dir build --output-on-failure --verbose
           bash Tests/run_cli_e2e.sh build/macbridge
 
-      - name: Build Native macOS ARM64 Examples (MacCalc.app & maccli-demo)
+      - name: Build, Retarget & Sign Native macOS ARM64 Examples
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_examples }}
         run: |
+          if [ ! -x build/macbridge ]; then
+            cmake -S . -B build -DCMAKE_C_COMPILER=clang
+            cmake --build build -j$(sysctl -n hw.ncpu) --target macbridge
+          fi
           make -C Examples/MacCalcApp
           make -C Examples/MacCLIDemo
-
-      - name: Retarget, C11 Sign & Verify with MacBridge + Apple otool/vtool/codesign
-        run: |
           ./build/macbridge inspect Examples/MacCalcApp/build/MacCalc.app
           ./build/macbridge pack Examples/MacCalcApp/build/MacCalc.app /tmp/MacCalc.mbapp --adhoc-sign
           ./build/macbridge verify /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
@@ -41,7 +60,8 @@ jobs:
           ./build/macbridge verify /tmp/MacCLIDemo.mbapp/bin/maccli-demo
           ./build/macbridge verify-sig /tmp/MacCLIDemo.mbapp/bin/maccli-demo
 
-      - name: Install XcodeGen & Build Unsigned iOS Host App (.ipa)
+      - name: Build Unsigned iOS MacBridgeHost.ipa
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios_ipa }}
         run: |
           brew install xcodegen
           xcodegen generate
@@ -59,7 +79,8 @@ jobs:
           cp -R build-ios/Release-iphoneos/MacBridgeHost.app dist/Payload/
           (cd dist && zip -qr MacBridgeHost-unsigned.ipa Payload)
 
-      - name: Upload Unsigned .ipa Artifact (Ready for AltStore / SideStore / LiveContainer)
+      - name: Upload Unsigned .ipa Artifact
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios_ipa }}
         uses: actions/upload-artifact@v4
         with:
           name: MacBridgeHost-unsigned-ipa

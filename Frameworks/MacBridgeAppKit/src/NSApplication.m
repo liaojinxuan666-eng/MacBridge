@@ -1,5 +1,6 @@
 #import "NSApplication.h"
 #import "MBWindowManager.h"
+#import "NSNib.h"
 
 NSApplication *NSApp = nil;
 
@@ -173,6 +174,12 @@ int NSApplicationMain(int argc, const char * _Nonnull const * _Nonnull argv) {
         }
         NSApplication *app = [appClass sharedApplication];
         NSApp = app;
+
+        /* Load NSMainNibFile from macOS bundle Info.plist if present */
+        NSString *mainNib = info[@"NSMainNibFile"];
+        if (mainNib.length > 0) {
+            [MBNibLoader loadMainNibNamed:mainNib fromBundle:[NSBundle mainBundle] owner:app];
+        }
 
         /* If Info.plist specifies a custom MacBridge delegate class, instantiate it */
         NSString *delegateName = info[@"MBAppDelegateClass"];

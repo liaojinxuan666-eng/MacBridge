@@ -72,6 +72,7 @@ targets:
     sources:
       - path: HostApp/MacBridgeHost/Sources
       - path: Core/MachORetarget/src
+      - path: Core/MachOSign/src
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.macbridge.host
@@ -80,6 +81,7 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: HostApp/MacBridgeHost/Bridging-Header.h
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/Core/MachORetarget/include"
+          - "$(SRCROOT)/Core/MachOSign/include"
           - "$(SRCROOT)/Frameworks/MacBridgeRuntime/include"
           - "$(SRCROOT)/Frameworks/MacBridgeAppKit/include"
           - "$(SRCROOT)/Frameworks/MacBridgeSystem/include"

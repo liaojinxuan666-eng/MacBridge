@@ -1,8 +1,10 @@
 #import "NSWindow.h"
+#import "NSToolbar.h"
 #import "NSApplication.h"
 #import "MBWindowManager.h"
 
 static const CGFloat kMBTitleBarHeight = 34.0;
+static const CGFloat kMBToolbarHeight  = 40.0;
 
 @interface NSWindow ()
 @property (nonatomic, assign, readwrite) NSRect frame;
@@ -12,6 +14,7 @@ static const CGFloat kMBTitleBarHeight = 34.0;
 @property (nonatomic, strong, readwrite) UIView *mb_chromeContainerView;
 @property (nonatomic, strong) UIView *titleBarView;
 @property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong, nullable) UIView *toolbarStripView;
 @property (nonatomic, strong) UIView *contentHostView;
 @property (nonatomic, assign) CGRect savedNormalFrame;
 @property (nonatomic, assign) BOOL zoomed;
@@ -129,6 +132,30 @@ static const CGFloat kMBTitleBarHeight = 34.0;
 - (void)setTitle:(NSString *)title {
     _title = [title copy] ?: @"";
     self.titleLabel.text = _title;
+}
+
+- (void)setToolbar:(NSToolbar *)toolbar {
+    _toolbar = toolbar;
+    [self.toolbarStripView removeFromSuperview];
+    self.toolbarStripView = nil;
+
+    BOOL hasTitleBar = (self.styleMask & NSWindowStyleMaskTitled) != 0;
+    CGFloat tbH = hasTitleBar ? kMBTitleBarHeight : 0.0;
+    CGFloat w = self.mb_chromeContainerView.bounds.size.width;
+    CGFloat h = self.mb_chromeContainerView.bounds.size.height;
+
+    if (toolbar && toolbar.visible) {
+        UIView *strip = [toolbar mb_buildToolbarStripViewWithWidth:w];
+        strip.frame = CGRectMake(0, tbH, w, kMBToolbarHeight);
+        [self.mb_chromeContainerView addSubview:strip];
+        self.toolbarStripView = strip;
+        self.contentHostView.frame = CGRectMake(0, tbH + kMBToolbarHeight, w, MAX(40.0, h - tbH - kMBToolbarHeight));
+    } else {
+        self.contentHostView.frame = CGRectMake(0, tbH, w, MAX(40.0, h - tbH));
+    }
+    if (self.contentView) {
+        self.contentView.mb_uiView.frame = self.contentHostView.bounds;
+    }
 }
 
 - (void)setContentView:(NSView *)contentView {

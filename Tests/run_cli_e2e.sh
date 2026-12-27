@@ -69,9 +69,11 @@ echo "sample asset" > "$TMPDIR/SampleMac.app/Contents/Resources/hello.txt"
 "$TMPDIR/gen_bundle" "$TMPDIR/SampleMac.app/Contents/MacOS/SampleMac" "$TMPDIR/SampleMac.app/Contents/Frameworks/libhelper.dylib"
 
 "$CLI" inspect "$TMPDIR/SampleMac.app"
-"$CLI" pack "$TMPDIR/SampleMac.app" "$TMPDIR/SampleMac.mbapp"
+"$CLI" pack "$TMPDIR/SampleMac.app" "$TMPDIR/SampleMac.mbapp" --adhoc-sign
 "$CLI" verify "$TMPDIR/SampleMac.mbapp/Contents/MacOS/SampleMac"
 "$CLI" verify "$TMPDIR/SampleMac.mbapp/Contents/Frameworks/libhelper.dylib"
+"$CLI" verify-sig "$TMPDIR/SampleMac.mbapp/Contents/MacOS/SampleMac"
+"$CLI" verify-sig "$TMPDIR/SampleMac.mbapp/Contents/Frameworks/libhelper.dylib"
 
 echo ""
 echo "=== [E2E 3] Check emitted MacBridgeManifest.json ==="

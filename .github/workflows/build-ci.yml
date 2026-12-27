@@ -22,7 +22,7 @@ jobs:
 
   macos-ios-build:
     name: macOS Sample Build, Real Retargeting & Unsigned iOS .ipa
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -35,15 +35,18 @@ jobs:
         run: |
           make -C Examples/MacCalcApp
           make -C Examples/MacCLIDemo
-      - name: Retarget & Verify Real macOS Binaries with MacBridge + Apple otool/vtool
+      - name: Retarget, C11 Sign & Verify Real macOS Binaries with MacBridge + Apple otool/vtool/codesign
         run: |
           ./build-mac/macbridge inspect Examples/MacCalcApp/build/MacCalc.app
-          ./build-mac/macbridge pack Examples/MacCalcApp/build/MacCalc.app /tmp/MacCalc.mbapp
+          ./build-mac/macbridge pack Examples/MacCalcApp/build/MacCalc.app /tmp/MacCalc.mbapp --adhoc-sign
           ./build-mac/macbridge verify /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
+          ./build-mac/macbridge verify-sig /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
           otool -L /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
           vtool -show /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
-          ./build-mac/macbridge pack Examples/MacCLIDemo/build/maccli-demo /tmp/MacCLIDemo.mbapp
+          codesign -dvvv /tmp/MacCalc.mbapp/Contents/MacOS/MacCalc
+          ./build-mac/macbridge pack Examples/MacCLIDemo/build/maccli-demo /tmp/MacCLIDemo.mbapp --adhoc-sign
           ./build-mac/macbridge verify /tmp/MacCLIDemo.mbapp/bin/maccli-demo
+          ./build-mac/macbridge verify-sig /tmp/MacCLIDemo.mbapp/bin/maccli-demo
       - name: Generate Xcode Project & Build Unsigned iOS Host App (.ipa)
         run: |
           xcodegen generate

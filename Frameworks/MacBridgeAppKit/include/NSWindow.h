@@ -6,6 +6,7 @@
 NS_ASSUME_NONNULL_BEGIN
 
 @class NSWindow;
+@class NSToolbar;
 
 @protocol NSWindowDelegate <NSObject>
 @optional
@@ -20,6 +21,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, strong) NSView *contentView;
 @property (nonatomic, strong, nullable) NSViewController *contentViewController;
+@property (nonatomic, strong, nullable) NSToolbar *toolbar;
 @property (nonatomic, assign) NSWindowStyleMask styleMask;
 @property (nonatomic, assign, readonly) NSRect frame;
 @property (nonatomic, strong, nullable) NSColor *backgroundColor;

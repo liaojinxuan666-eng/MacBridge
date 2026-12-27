@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "mb_retarget.h"
+#include "mb_codesign.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,12 +12,14 @@
 
 static void print_usage(void) {
     printf(
-        "MacBridge CLI - macOS ARM64 -> Sideloaded iOS Compatibility Retargeter\n\n"
+        "MacBridge CLI - macOS ARM64 -> Sideloaded iOS Compatibility Retargeter & Code Signer\n\n"
         "Usage:\n"
-        "  macbridge inspect <macho_or_app> [--json]\n"
-        "  macbridge patch   <in_macho> <out_macho> [--simulator] [--minos X.Y] [--no-runtime] [--keep-exec]\n"
-        "  macbridge verify  <macho> [--exec]\n"
-        "  macbridge pack    <App.app_or_binary> <out.mbapp> [--simulator]\n"
+        "  macbridge inspect    <macho_or_app> [--json]\n"
+        "  macbridge patch      <in_macho> <out_macho> [--simulator] [--minos X.Y] [--no-runtime] [--keep-exec]\n"
+        "  macbridge verify     <macho> [--exec]\n"
+        "  macbridge sign       <in_macho> <out_macho> [--id <identifier>] [--entitlements <plist>]\n"
+        "  macbridge verify-sig <macho>\n"
+        "  macbridge pack       <App.app_or_binary> <out.mbapp> [--simulator] [--adhoc-sign]\n"
     );
 }
 
@@ -276,7 +279,95 @@ typedef struct {
     char   main_exec_rel[1024];
     uint64_t main_entryoff;
     bool   is_gui_app;
+    bool   adhoc_sign;
 } pack_ctx_t;
+
+static void print_hex(const uint8_t *buf, size_t len) {
+    for (size_t i = 0; i < len; ++i) printf("%02x", buf[i]);
+}
+
+static uint8_t *read_small_file(const char *path, size_t *out_len) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+    long sz = ftell(f);
+    if (sz < 0) { fclose(f); return NULL; }
+    rewind(f);
+    uint8_t *b = (uint8_t *)malloc((size_t)sz + 1u);
+    if (!b) { fclose(f); return NULL; }
+    if (fread(b, 1, (size_t)sz, f) != (size_t)sz) { free(b); fclose(f); return NULL; }
+    fclose(f);
+    *out_len = (size_t)sz;
+    return b;
+}
+
+static int cmd_sign(int argc, char **argv) {
+    if (argc < 4) {
+        print_usage();
+        return 1;
+    }
+    const char *in_path = argv[2];
+    const char *out_path = argv[3];
+    const char *slash = strrchr(in_path, '/');
+    const char *base = slash ? (slash + 1) : in_path;
+    char default_id[256];
+    snprintf(default_id, sizeof(default_id), "com.macbridge.guest.%s", base);
+
+    mb_codesign_options_t opts;
+    mb_codesign_options_default(&opts, default_id);
+
+    uint8_t *ent_buf = NULL;
+    size_t ent_len = 0;
+    for (int i = 4; i < argc; ++i) {
+        if (strcmp(argv[i], "--id") == 0 && i + 1 < argc) {
+            opts.identifier = argv[++i];
+        } else if (strcmp(argv[i], "--entitlements") == 0 && i + 1 < argc) {
+            ent_buf = read_small_file(argv[++i], &ent_len);
+            if (!ent_buf) {
+                fprintf(stderr, "error: cannot read entitlements file\n");
+                return 1;
+            }
+            opts.entitlements_xml = ent_buf;
+            opts.entitlements_len = ent_len;
+        }
+    }
+
+    mb_codesign_result_t res;
+    mb_status_t st = mb_codesign_file(in_path, out_path, &opts, &res);
+    free(ent_buf);
+    if (st != MB_OK) {
+        fprintf(stderr, "error: sign failed: %s\n", mb_status_string(st));
+        return 1;
+    }
+    chmod(out_path, 0755);
+    printf("SIGN OK: %s -> %s (id=%s, pages=%u, superblob=%uB, cdhash=",
+           in_path, out_path, opts.identifier, res.code_slots, res.superblob_size);
+    print_hex(res.cdhash, 20);
+    printf(")\n");
+    return 0;
+}
+
+static int cmd_verify_sig(int argc, char **argv) {
+    if (argc < 3) {
+        print_usage();
+        return 1;
+    }
+    mb_codesign_verify_t rep;
+    mb_status_t st = mb_codesign_verify_file(argv[2], &rep);
+    printf("=== MacBridge Code Signature Verification ===\n");
+    printf("File:       %s\n", argv[2]);
+    printf("Status:     %s\n", rep.valid ? "VALID" : "INVALID");
+    if (rep.valid) {
+        printf("Identifier: %s\n", rep.identifier);
+        printf("Mode:       %s (v0x%x)\n", rep.is_adhoc ? "Ad-Hoc (CS_ADHOC)" : "CMS Signed", rep.version);
+        if (rep.team_id[0]) printf("Team ID:    %s\n", rep.team_id);
+        printf("Pages:      %u / %u verified (codeLimit=%u)\n", rep.verified_pages, rep.code_slots, rep.code_limit);
+        printf("CDHash:     "); print_hex(rep.cdhash, 20); printf("\n");
+    } else {
+        printf("Reason:     %s\n", rep.error_message);
+    }
+    return (st == MB_OK) ? 0 : 1;
+}
 
 static bool pack_copy_tree(const char *src_dir, const char *dst_dir, const char *rel_prefix, pack_ctx_t *ctx) {
     if (!ensure_dir_recursive(dst_dir)) return false;
@@ -331,6 +422,14 @@ static bool pack_copy_tree(const char *src_dir, const char *dst_dir, const char 
                     break;
                 }
                 chmod(dp, 0755);
+                if (ctx->adhoc_sign) {
+                    char idbuf[512];
+                    snprintf(idbuf, sizeof(idbuf), "com.macbridge.guest.%s", ent->d_name);
+                    mb_codesign_options_t sopts;
+                    mb_codesign_options_default(&sopts, idbuf);
+                    mb_codesign_file(dp, dp, &sopts, NULL);
+                    chmod(dp, 0755);
+                }
                 ctx->patched_binaries++;
                 if (r.converted_to_dylib && ctx->main_exec_rel[0] == '\0') {
                     snprintf(ctx->main_exec_rel, sizeof(ctx->main_exec_rel), "%s", rp);
@@ -364,6 +463,8 @@ static int cmd_pack(int argc, char **argv) {
     for (int i = 4; i < argc; ++i) {
         if (strcmp(argv[i], "--simulator") == 0) {
             ctx.opts.target_platform = MB_PLATFORM_IOSSIMULATOR;
+        } else if (strcmp(argv[i], "--adhoc-sign") == 0) {
+            ctx.adhoc_sign = true;
         }
     }
 
@@ -392,6 +493,14 @@ static int cmd_pack(int argc, char **argv) {
             return 1;
         }
         chmod(out_bin, 0755);
+        if (ctx.adhoc_sign) {
+            char idbuf[512];
+            snprintf(idbuf, sizeof(idbuf), "com.macbridge.guest.%s", base);
+            mb_codesign_options_t sopts;
+            mb_codesign_options_default(&sopts, idbuf);
+            mb_codesign_file(out_bin, out_bin, &sopts, NULL);
+            chmod(out_bin, 0755);
+        }
         ctx.patched_binaries = 1;
         snprintf(ctx.main_exec_rel, sizeof(ctx.main_exec_rel), "bin/%s", base);
         ctx.main_entryoff = r.preserved_entryoff;
@@ -428,10 +537,12 @@ int main(int argc, char **argv) {
         print_usage();
         return 1;
     }
-    if (strcmp(argv[1], "inspect") == 0) return cmd_inspect(argc, argv);
-    if (strcmp(argv[1], "patch") == 0)   return cmd_patch(argc, argv);
-    if (strcmp(argv[1], "verify") == 0)  return cmd_verify(argc, argv);
-    if (strcmp(argv[1], "pack") == 0)    return cmd_pack(argc, argv);
+    if (strcmp(argv[1], "inspect") == 0)    return cmd_inspect(argc, argv);
+    if (strcmp(argv[1], "patch") == 0)      return cmd_patch(argc, argv);
+    if (strcmp(argv[1], "verify") == 0)     return cmd_verify(argc, argv);
+    if (strcmp(argv[1], "sign") == 0)       return cmd_sign(argc, argv);
+    if (strcmp(argv[1], "verify-sig") == 0) return cmd_verify_sig(argc, argv);
+    if (strcmp(argv[1], "pack") == 0)       return cmd_pack(argc, argv);
 
     fprintf(stderr, "unknown subcommand: %s\n", argv[1]);
     print_usage();

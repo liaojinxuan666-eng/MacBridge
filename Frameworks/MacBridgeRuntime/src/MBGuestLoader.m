@@ -1,5 +1,6 @@
 #import "MBGuestLoader.h"
 #import "MBVirtualFS.h"
+#import "MBPosixInterpose.h"
 #import <dlfcn.h>
 #import <objc/runtime.h>
 #import <mach-o/dyld.h>
@@ -74,7 +75,9 @@ static NSBundle *g_activeGuestBundle = nil;
     return NO;
 }
 
-- (const struct mach_header_64 *)findLoadedHeaderForPath:(NSString *)execPath outEntryOff:(uint64_t *)outEntryOff {
+- (const struct mach_header_64 *)findLoadedHeaderForPath:(NSString *)execPath
+                                             outEntryOff:(uint64_t *)outEntryOff
+                                                outSlide:(intptr_t *)outSlide {
     const char *target = execPath.fileSystemRepresentation;
     uint32_t count = _dyld_image_count();
     for (uint32_t i = count; i > 0; --i) {
@@ -83,6 +86,7 @@ static NSBundle *g_activeGuestBundle = nil;
         if (strcmp(imgName, target) == 0 || strstr(imgName, execPath.lastPathComponent.UTF8String) != NULL) {
             const struct mach_header_64 *hdr = (const struct mach_header_64 *)_dyld_get_image_header(i - 1);
             if (!hdr || hdr->magic != MH_MAGIC_64) continue;
+            if (outSlide) *outSlide = _dyld_get_image_vmaddr_slide(i - 1);
             if (outEntryOff) {
                 *outEntryOff = 0;
                 const uint8_t *cmdPtr = (const uint8_t *)hdr + sizeof(struct mach_header_64);
@@ -108,13 +112,19 @@ static NSBundle *g_activeGuestBundle = nil;
     NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:fwDir error:nil];
     for (NSString *item in items) {
         NSString *full = [fwDir stringByAppendingPathComponent:item];
+        NSString *binPath = nil;
         if ([item hasSuffix:@".dylib"]) {
-            dlopen(full.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
+            binPath = full;
         } else if ([item hasSuffix:@".framework"]) {
             NSString *name = [item stringByDeletingPathExtension];
-            NSString *bin = [full stringByAppendingPathComponent:name];
-            if ([fm fileExistsAtPath:bin]) {
-                dlopen(bin.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL);
+            NSString *cand = [full stringByAppendingPathComponent:name];
+            if ([fm fileExistsAtPath:cand]) binPath = cand;
+        }
+        if (binPath && dlopen(binPath.fileSystemRepresentation, RTLD_NOW | RTLD_GLOBAL) != NULL) {
+            intptr_t libSlide = 0;
+            const struct mach_header_64 *libHdr = [self findLoadedHeaderForPath:binPath outEntryOff:NULL outSlide:&libSlide];
+            if (libHdr) {
+                [MBPosixInterpose installHooksForLoadedImageHeader:libHdr slide:libSlide];
             }
         }
     }
@@ -134,7 +144,8 @@ static NSBundle *g_activeGuestBundle = nil;
         return;
     }
 
-    /* Switch active NSBundle context for macOS .app resources */
+    /* Switch active NSBundle & _NSGetExecutablePath context for macOS .app resources */
+    [MBPosixInterpose setActiveGuestExecutablePath:request.executablePath];
     if (request.bundlePath.length > 0) {
         NSBundle *guestBundle = [NSBundle bundleWithPath:request.bundlePath];
         if (guestBundle) {
@@ -166,9 +177,15 @@ static NSBundle *g_activeGuestBundle = nil;
     }
     self.activeHandle = handle;
 
-    /* Resolve guest entry point: LC_MAIN entryoff first, then dlsym("main") */
+    /* Resolve guest Mach-O header, slide, and entry point; install fishhook POSIX/exit hooks */
     uint64_t discoveredEntry = 0;
-    const struct mach_header_64 *hdr = [self findLoadedHeaderForPath:request.executablePath outEntryOff:&discoveredEntry];
+    intptr_t guestSlide = 0;
+    const struct mach_header_64 *hdr = [self findLoadedHeaderForPath:request.executablePath
+                                                         outEntryOff:&discoveredEntry
+                                                            outSlide:&guestSlide];
+    if (hdr) {
+        [MBPosixInterpose installHooksForLoadedImageHeader:hdr slide:guestSlide];
+    }
     uint64_t finalOffset = (request.entryOffset > 0) ? request.entryOffset : discoveredEntry;
 
     mb_guest_main_fn entryFn = NULL;
@@ -248,6 +265,7 @@ static NSBundle *g_activeGuestBundle = nil;
 - (void)deactivateCurrentGuest {
     self.activeGuestBundle = nil;
     g_activeGuestBundle = nil;
+    [MBPosixInterpose setActiveGuestExecutablePath:nil];
 }
 
 @end

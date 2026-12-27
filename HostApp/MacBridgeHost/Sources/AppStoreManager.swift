@@ -211,58 +211,117 @@ final class AppStoreManager: ObservableObject {
     }
 }
 
-/// Pure AppKit-API demo controller proving MacBridgeAppKit renders authentic macOS windows on iOS.
-final class BuiltInDemoController: NSObject {
+/// Pure AppKit-API demo controller proving MacBridgeAppKit renders authentic macOS windows,
+/// toolbars, tabs, tables, editors, and alerts natively on UIKit.
+final class BuiltInDemoController: NSObject, NSToolbarDelegate, NSTableViewDataSource, NSTableViewDelegate {
     static let shared = BuiltInDemoController()
     private var demoWindow: NSWindow?
     private var textView: NSTextView?
     private var statusLabel: NSTextField?
+    private var tableRows: [(String, String)] = [
+        ("MacBridgeAppKit", "NSWindow, NSToolbar, NSTableView, NSTabView, NSNib"),
+        ("MacBridgeRuntime", "dlopen + LC_MAIN + MBFishhook POSIX Interpose"),
+        ("MachORetarget", "FAT Thin + __PAGEZERO + /Versions/ Flatten"),
+        ("MachOSign", "SHA-256 v0x20400 CodeDirectory + SuperBlob")
+    ]
 
     func openDemoWindow() {
         let win = NSWindow(
-            contentRect: NSMakeRect(24, 24, 360, 320),
+            contentRect: NSMakeRect(20, 20, 380, 380),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        win.title = "MacNotes (AppKit on UIKit)"
+        win.title = "MacStudio Demo (AppKit Phase 3)"
 
-        let stack = NSStackView(frame: NSMakeRect(12, 12, 336, 260))
+        /* Attach interactive macOS NSToolbar under titlebar */
+        let toolbar = NSToolbar(identifier: "MainDemoToolbar")
+        toolbar.delegate = self
+        win.toolbar = toolbar
+
+        /* Multi-tab interface using NSTabView */
+        let tabView = NSTabView(frame: NSMakeRect(0, 0, 380, 306))
+        tabView.autoresizingMask = [.widthSizable, .heightSizable]
+
+        /* Tab 1: Editor + Controls */
+        let editorTab = NSTabViewItem(identifier: "editor")
+        editorTab.label = "Notes"
+        let stack = NSStackView(frame: NSMakeRect(0, 0, 360, 250))
         stack.orientation = .vertical
-        stack.spacing = 10
-        stack.edgeInsets = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        stack.spacing = 8
+        stack.edgeInsets = UIEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
         stack.autoresizingMask = [.widthSizable, .heightSizable]
 
-        let header = NSTextField(labelWithString: "Running AppKit APIs Natively on iOS")
-        header.font = NSFont.boldSystemFont(ofSize: 15)
-        stack.addArrangedSubview(header)
-
-        let editor = NSTextView(frame: NSMakeRect(0, 0, 300, 130))
-        editor.string = "Hello from NSWindow + NSStackView + NSTextView!\nDrag the titlebar, tap the traffic lights, or tap 'Save Note'."
+        let editor = NSTextView(frame: NSMakeRect(0, 0, 340, 150))
+        editor.string = "Hello from MacBridge AppKit Phase 3!\nTry the NSToolbar buttons above, switch to the 'Modules' NSTableView tab, or drag the window chrome."
         self.textView = editor
         stack.addArrangedSubview(editor)
 
-        let btnRow = NSStackView(frame: NSMakeRect(0, 0, 300, 36))
-        btnRow.orientation = .horizontal
-        btnRow.spacing = 8
-
-        let saveBtn = NSButton(title: "Save to ~/Documents", target: self, action: #selector(saveNote(_:)))
-        saveBtn.keyEquivalent = "\r"
-        let alertBtn = NSButton(title: "NSAlert", target: self, action: #selector(showAbout(_:)))
-        btnRow.addArrangedSubview(saveBtn)
-        btnRow.addArrangedSubview(alertBtn)
-        stack.addArrangedSubview(btnRow)
-
-        let status = NSTextField(labelWithString: "Status: Ready")
+        let status = NSTextField(labelWithString: "Status: NSToolbar + NSTabView + NSTableView Active")
         status.font = NSFont.systemFont(ofSize: 12)
         status.textColor = NSColor.secondaryLabel()
         self.statusLabel = status
         stack.addArrangedSubview(status)
+        editorTab.view = stack
+        tabView.addTabViewItem(editorTab)
 
-        win.contentView.addSubview(stack)
+        /* Tab 2: Multi-column NSTableView */
+        let tableTab = NSTabViewItem(identifier: "modules")
+        tableTab.label = "Modules"
+        let table = NSTableView(frame: NSMakeRect(0, 0, 360, 250))
+        table.autoresizingMask = [.widthSizable, .heightSizable]
+        table.usesAlternatingRowBackgroundColors = true
+        table.addTableColumn(NSTableColumn(identifier: "name"))
+        table.addTableColumn(NSTableColumn(identifier: "detail"))
+        table.dataSource = self
+        table.delegate = self
+        tableTab.view = table
+        tabView.addTabViewItem(tableTab)
+
+        win.contentView.addSubview(tabView)
         win.center()
         win.makeKeyAndOrderFront(nil)
         self.demoWindow = win
+    }
+
+    /* ---- NSToolbarDelegate ---- */
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItemIdentifier] {
+        return ["save", "about", NSToolbarFlexibleSpaceItemIdentifier, "close"]
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItemIdentifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        if itemIdentifier == "save" {
+            item.label = "Save"
+            item.target = self
+            item.action = #selector(saveNote(_:))
+        } else if itemIdentifier == "about" {
+            item.label = "About"
+            item.target = self
+            item.action = #selector(showAbout(_:))
+        } else if itemIdentifier == "close" {
+            item.label = "Close"
+            item.target = demoWindow
+            item.action = #selector(NSWindow.performClose(_:))
+        }
+        return item
+    }
+
+    /* ---- NSTableViewDataSource / Delegate ---- */
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        return tableRows.count
+    }
+
+    func tableView(_ tableView: NSTableView, objectValueFor tableColumn: NSTableColumn?, row: Int) -> Any? {
+        let entry = tableRows[row]
+        return (tableColumn?.identifier == "name") ? entry.0 : entry.1
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        guard let tv = notification.object as? NSTableView, tv.selectedRow >= 0, tv.selectedRow < tableRows.count else { return }
+        statusLabel?.stringValue = "Selected: \(tableRows[tv.selectedRow].0)"
     }
 
     @objc func saveNote(_ sender: Any?) {
@@ -278,8 +337,8 @@ final class BuiltInDemoController: NSObject {
 
     @objc func showAbout(_ sender: Any?) {
         let alert = NSAlert()
-        alert.messageText = "MacBridge AppKit Layer"
-        alert.informativeText = "This dialog was triggered by -[NSAlert beginSheetModalForWindow:completionHandler:] and translated live to UIAlertController."
+        alert.messageText = "MacBridge Phase 3"
+        alert.informativeText = "Running NSToolbar, NSTabView, NSTableView, NSTextView, and NSAlert natively via MacBridgeAppKit."
         alert.addButton(withTitle: "Awesome")
         if let win = demoWindow {
             alert.beginSheetModal(for: win) { _ in }

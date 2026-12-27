@@ -22,10 +22,10 @@ typedef void (^MBConsoleOutputHandler)(NSString *chunk, BOOL isStderr);
 
 @end
 
+NS_ASSUME_NONNULL_END
+
 /// Thread-local safe guest exit hook so CLI tools calling exit() do not kill the iOS host process.
 FOUNDATION_EXPORT void MBGuestSetExitJumpActive(BOOL active);
 FOUNDATION_EXPORT int  MBGuestRunWithExitTrap(int (*entry)(int, char **, char **, char **),
                                               int argc, char **argv, char **envp, char **apple);
 FOUNDATION_EXPORT void MBGuestExit(int status);
-
-NS_ASSUME_NONNULL_END

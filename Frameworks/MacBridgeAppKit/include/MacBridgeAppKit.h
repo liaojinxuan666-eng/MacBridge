@@ -1,0 +1,6 @@
+#ifndef MACBRIDGE_APPKIT_UMBRELLA_H
+#define MACBRIDGE_APPKIT_UMBRELLA_H
+
+#import "AppKit.h"
+
+#endif /* MACBRIDGE_APPKIT_UMBRELLA_H */

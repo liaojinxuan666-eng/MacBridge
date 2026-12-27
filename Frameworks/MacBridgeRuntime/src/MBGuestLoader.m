@@ -222,7 +222,8 @@ static NSBundle *g_activeGuestBundle = nil;
         envp[i] = strdup(pair.UTF8String);
     }
 
-    char *apple[2] = { strdup([[NSString stringWithFormat:@"executable_path=%@", request.executablePath] UTF8String]), NULL };
+    char **apple = (char **)calloc(2, sizeof(char *));
+    apple[0] = strdup([[NSString stringWithFormat:@"executable_path=%@", request.executablePath] UTF8String]);
 
     void (^cleanupArrays)(void) = ^{
         for (int i = 0; i < argc; ++i) free(argv[i]);
@@ -230,6 +231,7 @@ static NSBundle *g_activeGuestBundle = nil;
         for (NSUInteger i = 0; i < envKeys.count; ++i) free(envp[i]);
         free(envp);
         free(apple[0]);
+        free(apple);
     };
 
     if (request.isGUIApp) {
